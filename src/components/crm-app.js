@@ -834,6 +834,9 @@ export default function CRMApp() {
     [coursesError, setCoursesError] = useState(false),
     [courseEditor, setCourseEditor] = useState(null),
     [dataLoading, setDataLoading] = useState(true),
+    [dashboardSummary, setDashboardSummary] = useState(null),
+    [dashboardLoading, setDashboardLoading] = useState(true),
+    [dashboardReload, setDashboardReload] = useState(0),
     [usersError, setUsersError] = useState(false),
     [leadsError, setLeadsError] = useState(false),
     [leadsRefreshing, setLeadsRefreshing] = useState(false),
@@ -935,7 +938,7 @@ export default function CRMApp() {
     }
   }, [toast]);
   useEffect(() => {
-    const expire = () => { setAuthUser(null); setHydrated(true); };
+    const expire = () => { setAuthUser(null); setDashboardSummary(null); setHydrated(true); };
     window.addEventListener("entrain-session-expired", expire);
     return () => window.removeEventListener("entrain-session-expired", expire);
   }, []);
@@ -961,6 +964,32 @@ export default function CRMApp() {
         monthStart.setDate(1);
         const monthEnd = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0);
         const dateKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+        if (page === "dashboard") {
+          api.getUsers().then((usersData) => {
+            if (cancelled) return;
+            if (Array.isArray(usersData)) {
+            const mapped = usersData.map((u) => ({ ...u, id: u.id || u.customId || u._id, short: u.short || u.name?.split(" ")[0] }));
+            setUsers(mapped);
+            setPeople(mapped.filter((u) => ["Sales Executive", "Team Lead"].includes(u.role) && u.status === "Active"));
+            setUsersError(false);
+            } else setUsersError(true);
+          });
+          api.getLeaderboard({ startDate: dateKey(monthStart), endDate: dateKey(monthEnd) }).then((leaderboardData) => {
+            if (cancelled) return;
+            if (Array.isArray(leaderboardData)) {
+            setLeaderboardPeople(leaderboardData);
+            setLeaderboardLoadError(false);
+            } else setLeaderboardLoadError(true);
+          });
+          api.getCourses(["Super Admin", "Data Analytics Manager"].includes(authUser.role)).then((coursesData) => {
+            if (cancelled) return;
+            if (Array.isArray(coursesData)) {
+            setCourseCatalog(coursesData);
+            setCoursesError(false);
+            } else setCoursesError(true);
+          });
+          return;
+        }
         const fetchAll = () => Promise.all([
           api.getAllLeads(),
           api.getFollowups(),
@@ -1050,7 +1079,40 @@ export default function CRMApp() {
     }
     loadData();
     return () => { cancelled = true; };
-  }, [authUser]);
+  }, [authUser, page]);
+  useEffect(() => {
+    if (!authUser || page !== "dashboard") return;
+    if (authUser.role === "HR") { setDashboardLoading(false); return; }
+    const now = new Date();
+    const dateKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let end = now;
+    if (period === "This Week") start.setDate(start.getDate() - (start.getDay() + 6) % 7);
+    if (period === "This Month") start.setDate(1);
+    if (period === "Last Month") {
+      start.setMonth(start.getMonth() - 1, 1);
+      end = new Date(now.getFullYear(), now.getMonth(), 0);
+    }
+    const startDate = period === "Custom" ? dashboardCustomStart : dateKey(start);
+    const endDate = period === "Custom" ? dashboardCustomEnd : dateKey(end);
+    if (!startDate || !endDate || startDate > endDate) { setDashboardLoading(false); return; }
+    let cancelled = false;
+    setDashboardLoading(!dashboardSummary);
+    api.getDashboardStats({ startDate, endDate }).then(async (stats) => {
+      if (cancelled) return;
+      if (stats) { setDashboardSummary(stats); return; }
+      // Keep the existing dashboard usable when the new API is unavailable.
+      const [leadItems, followupItems, callItems] = await Promise.all([
+        api.getAllLeads(), api.getFollowups(), api.getCalls(),
+      ]);
+      if (cancelled) return;
+      setDashboardSummary(null);
+      if (Array.isArray(leadItems)) setLeads(leadItems.map(normalizeLead));
+      if (Array.isArray(followupItems)) setFollowups(followupItems.map(normalizeFollowup));
+      if (Array.isArray(callItems)) setCallsState(callItems);
+    }).finally(() => { if (!cancelled) setDashboardLoading(false); });
+    return () => { cancelled = true; };
+  }, [authUser, page, period, dashboardCustomStart, dashboardCustomEnd, dashboardReload]);
   useEffect(() => {
     if (!authUser || !["leads", "my-leads"].includes(page) || dataLoading) return;
     let cancelled = false;
@@ -1155,7 +1217,8 @@ export default function CRMApp() {
     const saved = await api.updateLead(lead.id, lead);
     if (!saved) { notify("Could not save lead. Please try again.", "error"); return false; }
     setLeads((prev) => prev.map((l) => (l.id === lead.id ? normalizeLead(saved) : l)));
-    await refreshLeaderboard();
+    if (page === "dashboard") setDashboardReload((count) => count + 1);
+    refreshLeaderboard();
     if (!silent) notify("Lead updated");
     return true;
   };
@@ -1165,7 +1228,7 @@ export default function CRMApp() {
     if (!deleted) { notify("Could not delete lead. Please try again.", "error"); return; }
     setLeads((prev) => prev.filter((item) => item.id !== lead.id));
     setFollowups((prev) => prev.filter((item) => String(item.leadId) !== String(lead.customId ?? lead.id)));
-    await refreshLeaderboard();
+    refreshLeaderboard();
     setModal(null);
     if (detailId === lead.id) navigate("leads");
     notify("Lead deleted");
@@ -1181,7 +1244,7 @@ export default function CRMApp() {
     const saved = await api.toggleFollowup(followup._id || followup.id);
     if (!saved) { notify("Could not complete follow-up. Please try again.", "error"); return; }
     setFollowups((prev) => prev.map((item) => item._id === saved._id ? normalizeFollowup(saved) : item));
-    await refreshLeadSchedule(saved.leadId);
+    refreshLeadSchedule(saved.leadId);
     notify(saved.completed ? "Follow-up completed" : "Follow-up reopened");
   };
   const setFollowupOutcome = async (followup, outcome) => {
@@ -1203,8 +1266,8 @@ export default function CRMApp() {
     }
     setFollowups((prev) => prev.map((item) => item.id === followup.id ? normalizeFollowup(savedFollowup) : item));
     setLeads((prev) => prev.map((item) => item.id === lead.id ? normalizeLead(savedLead) : item));
-    await refreshLeadSchedule(savedFollowup.leadId);
-    await refreshLeaderboard();
+    refreshLeadSchedule(savedFollowup.leadId);
+    refreshLeaderboard();
     notify(`Follow-up marked ${outcome.toLowerCase()}`);
   };
   const deleteFollowup = async (followup) => {
@@ -1212,7 +1275,7 @@ export default function CRMApp() {
     const deleted = await api.deleteFollowup(followup._id || followup.id);
     if (!deleted) { notify("Could not delete follow-up. Please try again.", "error"); return; }
     setFollowups((prev) => prev.filter((item) => item._id !== followup._id));
-    await refreshLeadSchedule(followup.leadId);
+    refreshLeadSchedule(followup.leadId);
     setModal(null);
     notify("Follow-up deleted");
   };
@@ -1229,7 +1292,7 @@ export default function CRMApp() {
       const nextUsers = users.map((user) => user.id === account.id ? saved : user);
       setUsers(nextUsers);
       setPeople(nextUsers.filter((user) => ["Sales Executive", "Team Lead"].includes(user.role) && user.status === "Active"));
-      await refreshLeaderboard();
+      refreshLeaderboard();
       notify(`${account.name} ${saved.status === "Active" ? "activated" : "deactivated"}`);
     } catch (error) {
       notify(error.message, "error");
@@ -1242,7 +1305,7 @@ export default function CRMApp() {
       const normalized = { ...saved, id: saved.id || saved.customId || saved._id };
       setUsers((previous) => previous.map((user) => user.id === account.id ? normalized : user));
       setPeople((previous) => previous.map((person) => person.id === account.id ? normalized : person));
-      await refreshLeaderboard();
+      refreshLeaderboard();
       notify(changes.leaderboardVisible === false ? "Removed from leaderboard" : changes.leaderboardVisible === true ? "Restored to leaderboard" : "Target updated");
       return normalized;
     } catch (error) {
@@ -1528,11 +1591,11 @@ export default function CRMApp() {
         setLeads((prev) => prev.some((item) => String(item.id) === String(saved.customId ?? saved.id))
           ? prev : [normalizeLead(saved), ...prev]);
       }
-      const updatedFollowups = await api.getFollowups();
-      if (Array.isArray(updatedFollowups)) {
-        setFollowups(updatedFollowups.map(normalizeFollowup));
-      }
-      await refreshLeaderboard();
+      api.getFollowups().then((updatedFollowups) => {
+        if (Array.isArray(updatedFollowups)) setFollowups(updatedFollowups.map(normalizeFollowup));
+      });
+      if (page === "dashboard") setDashboardReload((count) => count + 1);
+      refreshLeaderboard();
       notify(modal.record ? "Lead updated" : "Lead added successfully");
     }
     if (modal.type === "followup") {
@@ -1567,7 +1630,7 @@ export default function CRMApp() {
         if (!saved) { notify("Could not add follow-up. Please try again.", "error"); return; }
         setFollowups((prev) => [normalizeFollowup(saved), ...prev]);
       }
-      await refreshLeadSchedule(lead.id);
+      refreshLeadSchedule(lead.id);
       notify(modal.record ? "Follow-up updated" : "Follow-up added");
     }
     if (modal.type === "user") {
@@ -1588,7 +1651,7 @@ export default function CRMApp() {
           : [account, ...users];
         setUsers(nextUsers);
         setPeople(nextUsers.filter((account) => ["Sales Executive", "Team Lead"].includes(account.role) && account.status === "Active"));
-        await refreshLeaderboard();
+        refreshLeaderboard();
         notify(modal.record ? "User updated" : "User added");
       } catch (error) {
         notify(error.message, "error");
@@ -1651,6 +1714,7 @@ export default function CRMApp() {
                 try {
                   const user = await api.login(values.email, values.password);
                   setDataLoading(true);
+                  setDashboardSummary(null);
                   setAuthUser(user);
                   setRole(user.role);
                   navigate("dashboard");
@@ -1975,7 +2039,7 @@ export default function CRMApp() {
                 ) : null}
               </PageHeader>
             )}
-            {(dataLoading || (leadsRefreshing && scopedLeads.length === 0 && ["leads", "my-leads"].includes(page))) && !["settings", "users", "courses"].includes(page) ? (
+            {((dataLoading || (page === "dashboard" && dashboardLoading)) || (leadsRefreshing && scopedLeads.length === 0 && ["leads", "my-leads"].includes(page))) && !["settings", "users", "courses"].includes(page) ? (
               <WorkspaceSkeleton page={page} />
             ) : (
               <>
@@ -1989,6 +2053,7 @@ export default function CRMApp() {
             {page === "dashboard" && (
               <Dashboard
                 role={role}
+                summary={dashboardSummary}
                 leads={scopedLeads}
                 people={leaderboardPeople}
                 leaderboardLoadError={leaderboardLoadError}
@@ -2144,7 +2209,10 @@ export default function CRMApp() {
               />
             )}
             {page === "courses" && canManageAccounts && (
-              <CoursesPage courses={courseCatalog} loading={dataLoading} loadError={coursesError} onRefresh={refreshCourses} notify={notify} editor={courseEditor} setEditor={setCourseEditor} />
+              <CoursesPage courses={courseCatalog} loading={dataLoading} loadError={coursesError} onRefresh={refreshCourses} onCourseSaved={(saved, removedId) => setCourseCatalog((items) => {
+                if (removedId) return items.filter((item) => item._id !== removedId);
+                return [...items.filter((item) => item._id !== saved._id), saved].sort((a, b) => a.name.localeCompare(b.name));
+              })} notify={notify} editor={courseEditor} setEditor={setCourseEditor} />
             )}
             {page === "settings" && <SettingsPage notify={notify} />}
             {page === "tasks" && <TasksPage tasks={tasks} setTasks={setTasks} />}

@@ -8,7 +8,7 @@ import { Modal, ConfirmDialog } from "./ui";
 import EmptyState from "./empty-state";
 import "./courses-page.css";
 
-export default function CoursesPage({ courses, loading, loadError, onRefresh, notify, editor, setEditor }) {
+export default function CoursesPage({ courses, loading, loadError, onRefresh, onCourseSaved, notify, editor, setEditor }) {
   const [archiving, setArchiving] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -31,9 +31,8 @@ export default function CoursesPage({ courses, loading, loadError, onRefresh, no
     setBusy(true);
     setError("");
     try {
-      if (editor === "new") await api.createCourse(data);
-      else await api.updateCourse(editor._id, data);
-      await onRefresh();
+      const saved = editor === "new" ? await api.createCourse(data) : await api.updateCourse(editor._id, data);
+      onCourseSaved(saved);
       notify(editor === "new" ? "Course added" : "Course updated");
       setEditor(null);
     } catch (err) {
@@ -46,9 +45,8 @@ export default function CoursesPage({ courses, loading, loadError, onRefresh, no
   const changeStatus = async (course, status) => {
     setBusy(true);
     try {
-      if (status === "Inactive") await api.deleteCourse(course._id);
-      else await api.updateCourse(course._id, { status: "Active" });
-      await onRefresh();
+      const saved = status === "Inactive" ? await api.deleteCourse(course._id) : await api.updateCourse(course._id, { status: "Active" });
+      onCourseSaved(saved);
       notify(status === "Inactive" ? "Course archived" : "Course restored");
       setArchiving(null);
     } catch (err) {
@@ -63,7 +61,7 @@ export default function CoursesPage({ courses, loading, loadError, onRefresh, no
     setBusy(true);
     try {
       await api.permanentlyDeleteCourse(deleting._id);
-      await onRefresh();
+      onCourseSaved(null, deleting._id);
       notify("Course deleted");
       setDeleting(null);
     } catch (err) {

@@ -120,13 +120,11 @@ export const api = {
     const total = Number(first.total);
     if (!Number.isFinite(total) || total <= first.data.length) return first.data;
 
-    const leads = [...first.data];
-    for (let page = 2; page <= Math.ceil(total / pageSize); page++) {
-      const next = await request(`/leads?page=${page}&limit=${pageSize}`);
-      if (!next.success || !Array.isArray(next.data)) return null;
-      leads.push(...next.data);
-    }
-    return leads;
+    const pages = await Promise.all(Array.from({ length: Math.ceil(total / pageSize) - 1 }, (_, index) =>
+      request(`/leads?page=${index + 2}&limit=${pageSize}`)
+    ));
+    if (pages.some((next) => !next.success || !Array.isArray(next.data))) return null;
+    return [...first.data, ...pages.flatMap((next) => next.data)];
   },
   async getLead(id) {
     const res = await request(`/leads/${id}`);
@@ -293,8 +291,8 @@ export const api = {
   },
 
   // Dashboard Stats
-  async getDashboardStats() {
-    const res = await request("/dashboard/stats");
+  async getDashboardStats(params = {}) {
+    const res = await request(`/dashboard/stats?${new URLSearchParams(params)}`);
     return res.success ? res.data : null;
   },
 };

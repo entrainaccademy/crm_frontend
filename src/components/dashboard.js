@@ -61,7 +61,7 @@ const periodRange = (period, now, customStart, customEnd) => {
 };
 const inRange = (date, range) => Boolean(date && date >= range.start && date <= range.end);
 
-export function SalesChart({ period = "This Month", range = periodRange(period === "Custom" ? "This Month" : period, new Date()), targetTotal, leads = [] }) {
+export function SalesChart({ period = "This Month", range = periodRange(period === "Custom" ? "This Month" : period, new Date()), targetTotal, leads = [], salesByDay }) {
   const start = new Date(`${range.start}T00:00:00`);
   const end = new Date(`${range.end}T00:00:00`);
   const dailySales = new Map();
@@ -69,6 +69,7 @@ export function SalesChart({ period = "This Month", range = periodRange(period =
     const day = recordDate(saleDate(lead));
     if (inRange(day, range)) dailySales.set(day, (dailySales.get(day) || 0) + (Number(lead.saleAmount) || 0));
   });
+  if (salesByDay) Object.entries(salesByDay).forEach(([date, amount]) => dailySales.set(date, amount));
   const totalDays = Math.max(1, Math.round((end - start) / 86400000) + 1);
   let runningSales = 0;
   const dynamicChartData = Array.from({ length: totalDays }, (_, index) => {
@@ -255,6 +256,7 @@ export default function Dashboard({
   period = "This Month",
   customStart = "",
   customEnd = "",
+  summary,
 }) {
   const today = new Date();
   const todayStr = dateKey(today);
@@ -263,21 +265,21 @@ export default function Dashboard({
     return <section className="card" style={{ padding: 24 }} role="status">{customStart && customEnd ? "Start date must be on or before end date." : "Choose a start and end date to see dashboard results."}</section>;
   }
   const periodLabel = period === "Today" ? "today" : period === "This Week" ? "this week" : period === "This Month" ? "this month" : period === "Last Month" ? "last month" : "in the selected dates";
-  const periodCalls = calls.filter((call) =>
+  const periodCalls = summary ? summary.recentCalls : calls.filter((call) =>
     (!allowedNames || allowedNames.includes(call.assigned)) && inRange(callDateKey(call), range)
   );
 
-  const totalLeads = leads.filter((lead) => !recordDate(lead.createdAt || lead.created) || recordDate(lead.createdAt || lead.created) <= range.end).length;
-  const leadsAddedToday = leads.filter((lead) => inRange(recordDate(lead.createdAt || lead.created), range)).length;
-  const followupsToday = followups.filter((f) => !f.completed && inRange(recordDate(f.date), range)).length;
-  const overdueFollowups = followups.filter((f) => !f.completed && recordDate(f.date) && recordDate(f.date) < range.start).length;
-  const callsToday = periodCalls.length;
+  const totalLeads = summary?.totalLeads ?? leads.filter((lead) => !recordDate(lead.createdAt || lead.created) || recordDate(lead.createdAt || lead.created) <= range.end).length;
+  const leadsAddedToday = summary?.leadsAddedToday ?? leads.filter((lead) => inRange(recordDate(lead.createdAt || lead.created), range)).length;
+  const followupsToday = summary?.followupsToday ?? followups.filter((f) => !f.completed && inRange(recordDate(f.date), range)).length;
+  const overdueFollowups = summary?.overdueFollowups ?? followups.filter((f) => !f.completed && recordDate(f.date) && recordDate(f.date) < range.start).length;
+  const callsToday = summary?.callsToday ?? periodCalls.length;
   const wonLeads = leads.filter((l) => convertedStatuses.includes(l.status) && inRange(recordDate(l.convertedAt || l.updatedAt), range));
   const periodSales = leads.filter((lead) => lead.status === "Sale" && inRange(recordDate(saleDate(lead)), range));
-  const convertedLeads = wonLeads.length;
-  const salesLeads = periodSales.length;
+  const convertedLeads = summary?.convertedLeads ?? wonLeads.length;
+  const salesLeads = summary?.salesLeads ?? periodSales.length;
 
-  const totalAchievedSales = periodSales.reduce((sum, l) => sum + (Number(l.saleAmount) || 0), 0);
+  const totalAchievedSales = summary?.totalAchievedSales ?? periodSales.reduce((sum, l) => sum + (Number(l.saleAmount) || 0), 0);
   const monthlyTargetSales = people.reduce((sum, p) => sum + (Number(p.target) || 0), 0);
   const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
   const rangeDays = Math.round((new Date(`${range.end}T00:00:00`) - new Date(`${range.start}T00:00:00`)) / 86400000) + 1;
@@ -426,7 +428,7 @@ export default function Dashboard({
                   <span><i />Target</span>
                 </div>
               </div>
-              <SalesChart range={range} leads={periodSales} targetTotal={totalTargetSales} />
+              <SalesChart range={range} leads={periodSales} salesByDay={summary?.salesByDay} targetTotal={totalTargetSales} />
               <div className="chart-footer">
                 <span>Target <strong>{money(totalTargetSales)}</strong></span>
                 <span><span className="positive">{overallAchievement}%</span> of target achieved</span>
