@@ -2324,7 +2324,7 @@ export default function CRMApp() {
                             Select a team member
                           </option>
                           {modal.record?.assigned && !people.some((person) => person.name === modal.record.assigned) && (
-                            <option value={modal.record.assigned}>{modal.record.assigned} (inactive)</option>
+                            <option value={modal.record.assigned}>{modal.record.assigned} (current owner)</option>
                           )}
                           {people
                             .filter(

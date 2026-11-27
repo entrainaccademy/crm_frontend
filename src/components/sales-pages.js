@@ -69,6 +69,7 @@ function whatsappNumberFor(lead) {
 
 export function LeadsPage({ leads, navigate, openModal, onDialLead, exportData, readOnly = false, canEditLead = () => true, canDeleteLead = false, canAssignLead = false }) {
   const [search, setSearch] = useState(""),
+    [leadTab, setLeadTab] = useState("all"),
     [filters, setFilters] = useState(false),
     [status, setStatus] = useState(""),
     [source, setSource] = useState(""),
@@ -78,8 +79,10 @@ export function LeadsPage({ leads, navigate, openModal, onDialLead, exportData, 
     [dateFrom, setDateFrom] = useState(""),
     [dateTo, setDateTo] = useState(""),
     [page, setPage] = useState(1);
+  const culinaryCount = leads.filter((lead) => lead.externalEnquiryKeys?.some((key) => key.startsWith("culinary:"))).length;
   const rows = leads.filter(
     (l) =>
+      (leadTab === "all" || l.externalEnquiryKeys?.some((key) => key.startsWith("culinary:"))) &&
       (l.name + l.phone).toLowerCase().includes(search.toLowerCase()) &&
       (!status || (status === "No status" ? !l.status : l.status === status)) &&
       (!source || l.source === source) &&
@@ -89,6 +92,7 @@ export function LeadsPage({ leads, navigate, openModal, onDialLead, exportData, 
       (!dateFrom || l.created >= dateFrom) &&
       (!dateTo || l.created <= dateTo),
   );
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(rows.length / PAGE_SIZE)));
   const callLead = (event, lead) => {
     event.stopPropagation();
     if (onDialLead) onDialLead(lead);
@@ -96,6 +100,14 @@ export function LeadsPage({ leads, navigate, openModal, onDialLead, exportData, 
   };
   return (
     <section className="card leads-table-card">
+      <div className="tabs leads-source-tabs" role="tablist" aria-label="Lead views">
+        {[["all", "All leads", leads.length], ["culinary", "Culinary enquiries", culinaryCount]].map(([key, label, count]) => (
+          <button key={key} type="button" role="tab" aria-selected={leadTab === key} className={leadTab === key ? "active" : ""}
+            onClick={() => { setLeadTab(key); setPage(1); }}>
+            {label} <span className="followup-tab-count">{count}</span>
+          </button>
+        ))}
+      </div>
       <div className="table-toolbar">
         <SearchInput
           value={search}
@@ -109,7 +121,7 @@ export function LeadsPage({ leads, navigate, openModal, onDialLead, exportData, 
           <button onClick={() => setFilters(!filters)}>
             <SlidersHorizontal size={15} /> Filters
           </button>
-          <ExportMenu onExport={(format) => exportData(rows, "leads", format)} />
+          <ExportMenu onExport={(format) => exportData(rows, leadTab === "culinary" ? "culinary-enquiries" : "leads", format)} />
         </div>
       </div>
       {filters && (
@@ -175,7 +187,9 @@ export function LeadsPage({ leads, navigate, openModal, onDialLead, exportData, 
         </div>
       )}
       <DataTable
-        rows={rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)}
+        rows={rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)}
+        emptyTitle={leadTab === "culinary" && culinaryCount === 0 ? "No culinary enquiries in CRM yet" : undefined}
+        emptyDescription={leadTab === "culinary" && culinaryCount === 0 ? "The sheet sync must be connected before enquiries appear here." : undefined}
         rowClassName={(lead) => `lead-status-row lead-status-${(lead.status || "no-status").toLowerCase().replaceAll(" ", "-")}`}
         onRow={(lead) => {
           if (canEditLead(lead)) {
@@ -295,24 +309,24 @@ export function LeadsPage({ leads, navigate, openModal, onDialLead, exportData, 
       />
       <div className="pagination">
         <span>
-          Showing {rows.length ? (page - 1) * PAGE_SIZE + 1 : 0}–
-          {Math.min(page * PAGE_SIZE, rows.length)} of {rows.length} leads
+          Showing {rows.length ? (currentPage - 1) * PAGE_SIZE + 1 : 0}–
+          {Math.min(currentPage * PAGE_SIZE, rows.length)} of {rows.length} leads
         </span>
         <div>
           <button
-            disabled={page === 1}
+            disabled={currentPage === 1}
             aria-label="Previous page"
-            onClick={() => setPage(page - 1)}
+            onClick={() => setPage(currentPage - 1)}
           >
             <ChevronLeft size={15} />
           </button>
           <span>
-            {page} / {Math.max(1, Math.ceil(rows.length / PAGE_SIZE))}
+            {currentPage} / {Math.max(1, Math.ceil(rows.length / PAGE_SIZE))}
           </span>
           <button
             aria-label="Next page"
-            disabled={page * PAGE_SIZE >= rows.length}
-            onClick={() => setPage(page + 1)}
+            disabled={currentPage * PAGE_SIZE >= rows.length}
+            onClick={() => setPage(currentPage + 1)}
           >
             <ChevronRight size={15} />
           </button>

@@ -174,7 +174,7 @@ export function EmptyState({
     </div>
   );
 }
-export function DataTable({ columns, rows, onRow, rowClassName, rowStyle }) {
+export function DataTable({ columns, rows, onRow, rowClassName, rowStyle, emptyTitle, emptyDescription }) {
   return (
     <div
       className="table-scroll"
@@ -216,7 +216,7 @@ export function DataTable({ columns, rows, onRow, rowClassName, rowStyle }) {
           ))}
         </tbody>
       </table>
-      {!rows.length && <EmptyState />}
+      {!rows.length && <EmptyState title={emptyTitle} description={emptyDescription} />}
     </div>
   );
 }

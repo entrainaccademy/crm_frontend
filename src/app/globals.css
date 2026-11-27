@@ -3122,6 +3122,11 @@ td small {
   flex: 1;
   min-height: 0;
 }
+.leads-source-tabs {
+  flex-shrink: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+}
 .leads-table-card > .table-toolbar,
 .leads-table-card > .filter-row,
 .leads-table-card > .pagination {
