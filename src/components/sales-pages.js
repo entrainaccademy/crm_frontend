@@ -21,7 +21,7 @@ import {
   DataTable,
   SearchInput,
   ExportMenu,
-  FilterDropdown,
+  MultiFilterDropdown,
   StatusBadge,
   UserAvatar,
   ActivityTimeline,
@@ -71,11 +71,11 @@ export function LeadsPage({ leads, navigate, openModal, onDialLead, exportData, 
   const [search, setSearch] = useState(""),
     [leadTab, setLeadTab] = useState("all"),
     [filters, setFilters] = useState(false),
-    [status, setStatus] = useState(""),
-    [source, setSource] = useState(""),
-    [assigned, setAssigned] = useState(""),
-    [priority, setPriority] = useState(""),
-    [service, setService] = useState(""),
+    [status, setStatus] = useState([]),
+    [source, setSource] = useState([]),
+    [assigned, setAssigned] = useState([]),
+    [priority, setPriority] = useState([]),
+    [service, setService] = useState([]),
     [dateFrom, setDateFrom] = useState(""),
     [dateTo, setDateTo] = useState(""),
     [page, setPage] = useState(1);
@@ -84,11 +84,11 @@ export function LeadsPage({ leads, navigate, openModal, onDialLead, exportData, 
     (l) =>
       (leadTab === "all" || l.externalEnquiryKeys?.some((key) => key.startsWith("culinary:"))) &&
       (l.name + l.phone).toLowerCase().includes(search.toLowerCase()) &&
-      (!status || (status === "No status" ? !l.status : l.status === status)) &&
-      (!source || l.source === source) &&
-      (!assigned || l.assigned === assigned) &&
-      (!priority || (priority === "No priority" ? !l.priority : l.priority === priority)) &&
-      (!service || l.service === service) &&
+      (!status.length || status.includes(l.status || "No status")) &&
+      (!source.length || source.includes(l.source)) &&
+      (!assigned.length || assigned.includes(l.assigned)) &&
+      (!priority.length || priority.includes(l.priority || "No priority")) &&
+      (!service.length || service.includes(l.service)) &&
       (!dateFrom || l.created >= dateFrom) &&
       (!dateTo || l.created <= dateTo),
   );
@@ -131,7 +131,7 @@ export function LeadsPage({ leads, navigate, openModal, onDialLead, exportData, 
             [
               assigned,
               setAssigned,
-              [...new Set(leads.map((l) => l.assigned))],
+              [...new Set(leads.map((l) => l.assigned).filter(Boolean))],
               "Salesperson",
             ],
             [source, setSource, [...new Set([...sources, ...leads.map((lead) => lead.source).filter(Boolean)])], "Source"],
@@ -139,11 +139,11 @@ export function LeadsPage({ leads, navigate, openModal, onDialLead, exportData, 
             [
               service,
               setService,
-              [...new Set(leads.map((l) => l.service))],
+              [...new Set(leads.map((l) => l.service).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
               "Course",
             ],
           ].map(([v, s, o, l]) => (
-            <FilterDropdown
+            <MultiFilterDropdown
               key={l}
               value={v}
               onChange={(x) => {
@@ -452,12 +452,14 @@ export function FollowupsPage({
   onDialLead,
   navigate,
   notify,
+  exportData,
   readOnly = false,
   canWorkRecord = () => true,
 }) {
   const [tab, setTab] = useState("All");
   const [search, setSearch] = useState("");
-  const [assigned, setAssigned] = useState("");
+  const [assigned, setAssigned] = useState([]);
+  const [courseFilter, setCourseFilter] = useState([]);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
@@ -487,7 +489,8 @@ export function FollowupsPage({
           : followupStatus(f) === tab) &&
     (!query || [f.name, f.phone, f.purpose, getNoteText(f.notes), leadNoteFor(f)]
       .some((value) => String(value || "").toLowerCase().includes(query))) &&
-    (!assigned || (assigned === "Unassigned" ? !f.assigned : f.assigned === assigned)) &&
+    (!assigned.length || assigned.includes(f.assigned || "Unassigned")) &&
+    (!courseFilter.length || courseFilter.includes(f.service)) &&
     (!dateFrom || (f.date && f.date >= dateFrom)) &&
     (!dateTo || (f.date && f.date <= dateTo)),
   );
@@ -504,7 +507,8 @@ export function FollowupsPage({
     ...new Set(followups.map((followup) => followup.assigned).filter(Boolean)),
     ...(followups.some((followup) => !followup.assigned) ? ["Unassigned"] : []),
   ].sort((a, b) => a.localeCompare(b));
-  const activeFilterCount = Number(Boolean(assigned)) + Number(Boolean(dateFrom)) + Number(Boolean(dateTo));
+  const courseOptions = [...new Set(followups.map((followup) => followup.service).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const activeFilterCount = assigned.length + courseFilter.length + Number(Boolean(dateFrom)) + Number(Boolean(dateTo));
   return (
     <section className="card followups-table-card">
       <div className="tabs">
@@ -527,13 +531,41 @@ export function FollowupsPage({
           onChange={(value) => { setSearch(value); setPage(1); }}
           placeholder="Search customer, phone or notes…"
         />
+        {exportData && (
+          <ExportMenu
+            label="Export sheet"
+            onExport={(format) => exportData(
+              rows.map((f) => ({
+                name: f.name,
+                phone: f.phone,
+                service: f.service,
+                assigned: f.assigned,
+                type: f.type,
+                date: f.date,
+                time: f.time,
+                status: followupStatus(f),
+                purpose: f.purpose,
+                notes: getNoteText(f.notes) || leadNoteFor(f),
+              })),
+              "followups",
+              format,
+            )}
+          />
+        )}
         <div className="filter-row">
-          <FilterDropdown
+          <MultiFilterDropdown
             value={assigned}
             onChange={(value) => { setAssigned(value); setPage(1); }}
             options={assigneeOptions}
             label="Assignee"
             allLabel="All assignees"
+          />
+          <MultiFilterDropdown
+            value={courseFilter}
+            onChange={(value) => { setCourseFilter(value); setPage(1); }}
+            options={courseOptions}
+            label="Course"
+            allLabel="All courses"
           />
           <div className="lead-date-range" role="group" aria-label="Follow-up date range">
             <span>Follow-up date</span>
@@ -552,10 +584,14 @@ export function FollowupsPage({
         <details className="followup-mobile-filters">
           <summary><SlidersHorizontal size={16} aria-hidden="true" /> Filters{activeFilterCount > 0 && <span>{activeFilterCount}</span>}</summary>
           <div className="followup-mobile-filter-panel">
-            <label>Assigned to
-              <FilterDropdown value={assigned} onChange={(value) => { setAssigned(value); setPage(1); }}
-                options={assigneeOptions} label="Mobile assignee filter" allLabel="All assignees" />
-            </label>
+            <div className="followup-mobile-filter-field"><span>Assigned to</span>
+              <MultiFilterDropdown value={assigned} onChange={(value) => { setAssigned(value); setPage(1); }}
+                options={assigneeOptions} label="Assignee" allLabel="All assignees" />
+            </div>
+            <div className="followup-mobile-filter-field"><span>Course</span>
+              <MultiFilterDropdown value={courseFilter} onChange={(value) => { setCourseFilter(value); setPage(1); }}
+                options={courseOptions} label="Course" allLabel="All courses" />
+            </div>
             <div className="followup-mobile-date-fields" role="group" aria-label="Follow-up date range">
               <label>From
                 <input type="date" aria-label="Mobile follow-up from date" value={dateFrom} max={dateTo || undefined}
@@ -567,7 +603,7 @@ export function FollowupsPage({
               </label>
             </div>
             {activeFilterCount > 0 && <button type="button" className="followup-clear-filters" onClick={() => {
-              setAssigned(""); setDateFrom(""); setDateTo(""); setPage(1);
+              setAssigned([]); setCourseFilter([]); setDateFrom(""); setDateTo(""); setPage(1);
             }}>Clear filters</button>}
           </div>
         </details>
@@ -848,16 +884,16 @@ export function LeadCard({ lead, navigate, onMove, onDragComplete, readOnly = fa
 
 export function PipelinePage({ leads, navigate, updateLead, readOnly = false, canEditLead = () => true }) {
   const [search, setSearch] = useState(""),
-    [owner, setOwner] = useState(""),
-    [course, setCourse] = useState(""),
+    [owner, setOwner] = useState([]),
+    [course, setCourse] = useState([]),
     [dragOver, setDragOver] = useState("");
   const filtered = leads.filter(
     (lead) =>
       (lead.name + " " + lead.phone + " " + lead.service)
         .toLowerCase()
         .includes(search.toLowerCase()) &&
-      (!owner || lead.assigned === owner) &&
-      (!course || lead.service === course),
+      (!owner.length || owner.includes(lead.assigned)) &&
+      (!course.length || course.includes(lead.service)),
   );
   const pipelineStatuses = [...new Set([...(leads.some((lead) => !lead.status) ? [""] : []), ...statuses, ...leads.map((lead) => lead.status).filter(Boolean)])];
   const moveLead = (lead, status) => {
@@ -895,17 +931,19 @@ export function PipelinePage({ leads, navigate, updateLead, readOnly = false, ca
             onChange={setSearch}
             placeholder="Search pipeline…"
           />
-          <FilterDropdown
-            label="All executives"
+          <MultiFilterDropdown
+            label="Executive"
+            allLabel="All executives"
             value={owner}
             onChange={setOwner}
-            options={[...new Set(leads.map((lead) => lead.assigned))]}
+            options={[...new Set(leads.map((lead) => lead.assigned).filter(Boolean))]}
           />
-          <FilterDropdown
-            label="All courses"
+          <MultiFilterDropdown
+            label="Course"
+            allLabel="All courses"
             value={course}
             onChange={setCourse}
-            options={[...new Set(leads.map((lead) => lead.service))]}
+            options={[...new Set(leads.map((lead) => lead.service).filter(Boolean))].sort((a, b) => a.localeCompare(b))}
           />
         </div>
       </div>
@@ -996,9 +1034,9 @@ export function CallsPage({
   const [page, setPage] = useState(1);
   const [datePreset, setDatePreset] = useState("");
   const [showFilters, setShowFilters] = useState(false);
-  const [status, setStatus] = useState("");
-  const [direction, setDirection] = useState("");
-  const [assigned, setAssigned] = useState("");
+  const [status, setStatus] = useState([]);
+  const [direction, setDirection] = useState([]);
+  const [assigned, setAssigned] = useState([]);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const matchingCalls = (calls || []).filter(
@@ -1013,9 +1051,9 @@ export function CallsPage({
   if (datePreset === "yesterday") presetDate.setDate(presetDate.getDate() - 1);
   const presetDateKey = `${presetDate.getFullYear()}-${String(presetDate.getMonth() + 1).padStart(2, "0")}-${String(presetDate.getDate()).padStart(2, "0")}`;
   const filteredCalls = matchingCalls.filter((call) =>
-    (!status || call.callStatus === status) &&
-    (!direction || call.direction === direction) &&
-    (!assigned || (assigned === "Unassigned" ? !call.assigned || call.assigned === "Unassigned" : call.assigned === assigned)) &&
+    (!status.length || status.includes(call.callStatus)) &&
+    (!direction.length || direction.includes(call.direction)) &&
+    (!assigned.length || assigned.includes(call.assigned || "Unassigned")) &&
     (!datePreset || callDateKey(call) === presetDateKey) &&
     (!dateFrom || callDateKey(call) >= dateFrom) &&
     (!dateTo || (callDateKey(call) && callDateKey(call) <= dateTo)),
@@ -1147,13 +1185,13 @@ export function CallsPage({
         </div>
         {showFilters && (
           <div className="filter-row">
-            <FilterDropdown value={status} onChange={(value) => { setStatus(value); setPage(1); }}
+            <MultiFilterDropdown value={status} onChange={(value) => { setStatus(value); setPage(1); }}
               options={[...new Set(matchingCalls.map((call) => call.callStatus).filter(Boolean))].sort()}
               label="Call result" allLabel="All results" />
-            <FilterDropdown value={direction} onChange={(value) => { setDirection(value); setPage(1); }}
+            <MultiFilterDropdown value={direction} onChange={(value) => { setDirection(value); setPage(1); }}
               options={[...new Set(matchingCalls.map((call) => call.direction).filter(Boolean))].sort()}
               label="Direction" allLabel="All directions" />
-            <FilterDropdown value={assigned} onChange={(value) => { setAssigned(value); setPage(1); }}
+            <MultiFilterDropdown value={assigned} onChange={(value) => { setAssigned(value); setPage(1); }}
               options={[...new Set(matchingCalls.map((call) => call.assigned || "Unassigned"))].sort()}
               label="Assignee" allLabel="All assignees" />
             <div className="lead-date-range" role="group" aria-label="Call date range">
@@ -1167,9 +1205,9 @@ export function CallsPage({
                   onChange={(event) => { setDateTo(event.target.value); setDatePreset(""); setPage(1); }} />
               </label>
             </div>
-            {(status || direction || assigned || dateFrom || dateTo || datePreset) && (
+            {(status.length > 0 || direction.length > 0 || assigned.length > 0 || dateFrom || dateTo || datePreset) && (
               <button type="button" onClick={() => {
-                setStatus(""); setDirection(""); setAssigned(""); setDateFrom(""); setDateTo(""); setDatePreset(""); setPage(1);
+                setStatus([]); setDirection([]); setAssigned([]); setDateFrom(""); setDateTo(""); setDatePreset(""); setPage(1);
               }}>Clear filters</button>
             )}
           </div>

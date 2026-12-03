@@ -1604,17 +1604,50 @@ export default function CRMApp() {
         notify("You can only schedule follow-ups for your assigned leads.", "error");
         return;
       }
+      let currentLead = lead;
+      if (modal.record && data.editLeadFields && canEditLead(lead)) {
+        const saleAmount = Number(data.saleAmount),
+          advanceAmount = Number(data.advanceAmount);
+        const selectedCourse = courses.find((course) => course.name === data.service);
+        if (!selectedCourse && lead.service !== data.service) {
+          notify("Select an interested course.", "error");
+          return;
+        }
+        if (
+          !Number.isFinite(saleAmount) || saleAmount < 0 ||
+          !Number.isFinite(advanceAmount) || advanceAmount < 0 ||
+          (saleAmount > 0 && advanceAmount > saleAmount)
+        ) {
+          notify("Enter valid amounts. If a sale amount is set, the advance cannot exceed it.", "error");
+          return;
+        }
+        const changes = {
+          service: data.service,
+          source: data.source,
+          location: data.location,
+          priority: data.priority,
+          status: data.status,
+          saleAmount,
+          advanceAmount,
+        };
+        if (Object.keys(changes).some((key) => (changes[key] ?? "") !== (lead[key] ?? ""))) {
+          const savedLead = await api.updateLead(lead.id, { ...lead, ...changes });
+          if (!savedLead) { notify("Could not save lead details. Please try again.", "error"); return; }
+          currentLead = normalizeLead(savedLead);
+          setLeads((prev) => prev.map((l) => (l.id === lead.id ? currentLead : l)));
+        }
+      }
       const f = {
         leadId: Number(lead.customId ?? lead.id),
         name: lead.name,
         phone: lead.phone,
         whatsapp: lead.whatsapp,
         email: lead.email,
-        location: lead.location,
-        service: lead.service,
-        source: lead.source,
+        location: currentLead.location,
+        service: currentLead.service,
+        source: currentLead.source,
         assigned: lead.assigned,
-        priority: lead.priority,
+        priority: currentLead.priority,
         date: data.date,
         time: data.time,
         type: data.type,
@@ -2122,6 +2155,7 @@ export default function CRMApp() {
                 openModal={setModal}
                 navigate={navigate}
                 notify={notify}
+                exportData={exportData}
                 readOnly={readOnly}
                 canWorkRecord={canWorkRecord}
               />
@@ -2437,6 +2471,56 @@ export default function CRMApp() {
                       null,
                       modal.record?.time || "10:30",
                     )}
+                    {modal.record && (() => {
+                      const editLead = leads.find((l) => String(l.id) === String(modal.record.leadId) || String(l.customId) === String(modal.record.leadId));
+                      if (!editLead || !canEditLead(editLead)) return null;
+                      return (
+                        <>
+                          <input type="hidden" name="editLeadFields" value="1" />
+                          <div className="course-field">
+                            <span>Interested course</span>
+                            <CourseCombobox
+                              key={"followup-course-" + editLead.id}
+                              courses={editLead.service && !courses.some((course) => course.name === editLead.service)
+                                ? [...courses, { name: editLead.service, fee: editLead.saleAmount, status: "Inactive" }]
+                                : courses}
+                              defaultValue={editLead.service || ""}
+                            />
+                            {coursesError && <small className="field-hint" role="alert">Could not load courses.</small>}
+                          </div>
+                          {field("Lead source", "source", "text", editLead.source && !sources.includes(editLead.source) ? [...sources, editLead.source] : sources, editLead.source || "Facebook")}
+                          {field("Location", "location", "text", null, editLead.location || "")}
+                          <label>
+                            Priority
+                            <select name="priority" defaultValue={editLead.priority ?? ""}>
+                              <option value="">No priority</option>
+                              {priorities.map((priority) => <option key={priority} value={priority}>{priority}</option>)}
+                              {editLead.priority && !priorities.includes(editLead.priority) && (
+                                <option value={editLead.priority}>{editLead.priority}</option>
+                              )}
+                            </select>
+                          </label>
+                          <label>
+                            Status
+                            <select name="status" defaultValue={editLead.status ?? ""}>
+                              <option value="">No status</option>
+                              {statuses.map((status) => <option key={status} value={status}>{status}</option>)}
+                              {editLead.status && !statuses.includes(editLead.status) && (
+                                <option value={editLead.status}>{editLead.status}</option>
+                              )}
+                            </select>
+                          </label>
+                          <label>
+                            Sale amount (₹)
+                            <input name="saleAmount" type="number" min="0" step="1" defaultValue={editLead.saleAmount ?? ""} />
+                          </label>
+                          <label>
+                            Advance amount (₹)
+                            <input name="advanceAmount" type="number" min="0" step="1" defaultValue={editLead.advanceAmount ?? ""} />
+                          </label>
+                        </>
+                      );
+                    })()}
                     {field("Notes / purpose", "notes", "textarea")}
                   </>
                 )}

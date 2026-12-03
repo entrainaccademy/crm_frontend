@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { X, Search, ArrowUpRight, Download, Calendar } from "lucide-react";
+import { X, Search, ArrowUpRight, Download, Calendar, ChevronDown } from "lucide-react";
 export function ExportMenu({ onExport, label = "Export" }) {
   return (
     <label className="export-menu">
@@ -124,6 +124,61 @@ export function FilterDropdown({ value, onChange, options, label, allLabel = lab
         <option key={x}>{x}</option>
       ))}
     </select>
+  );
+}
+// Multi-select filter. `value` is an array of selected options; an empty array means "all".
+export function MultiFilterDropdown({ value = [], onChange, options, label, allLabel = label }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const rootRef = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (event) => { if (!rootRef.current?.contains(event.target)) setOpen(false); };
+    const onKey = (event) => { if (event.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  const selected = value.filter((item) => options.includes(item));
+  const summary = selected.length === 0
+    ? allLabel
+    : selected.length === 1
+      ? selected[0]
+      : `${label}: ${selected.length} selected`;
+  const visible = options.filter((option) => String(option).toLowerCase().includes(query.trim().toLowerCase()));
+  const toggle = (option) => onChange(value.includes(option) ? value.filter((item) => item !== option) : [...value, option]);
+  return (
+    <div className={`multi-filter${selected.length ? " active" : ""}`} ref={rootRef}>
+      <button type="button" className="multi-filter-trigger" aria-haspopup="listbox" aria-expanded={open}
+        aria-label={label} onClick={() => setOpen((current) => !current)}>
+        <span>{summary}</span>
+        <ChevronDown size={14} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="multi-filter-panel" role="listbox" aria-multiselectable="true" aria-label={label}>
+          {options.length > 8 && (
+            <input type="text" className="multi-filter-search" placeholder={`Search ${String(label).toLowerCase()}…`}
+              value={query} onChange={(event) => setQuery(event.target.value)} autoFocus />
+          )}
+          <div className="multi-filter-options">
+            {visible.map((option) => (
+              <label key={option} role="option" aria-selected={value.includes(option)}>
+                <input type="checkbox" checked={value.includes(option)} onChange={() => toggle(option)} />
+                <span>{option}</span>
+              </label>
+            ))}
+            {visible.length === 0 && <span className="multi-filter-empty">No matches</span>}
+          </div>
+          <div className="multi-filter-footer">
+            <button type="button" disabled={value.length === 0} onClick={() => onChange([])}>Clear</button>
+            <button type="button" className="primary" onClick={() => setOpen(false)}>Done</button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 export function DateRangeFilter({ value = "This Month", onChange, customStart = "", customEnd = "", onCustomStartChange, onCustomEndChange, includeLastMonth = false }) {

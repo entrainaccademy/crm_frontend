@@ -19,6 +19,7 @@ import {
   StatusBadge,
   StatCard,
   FilterDropdown,
+  MultiFilterDropdown,
   SearchInput,
   DateRangeFilter,
   Modal,
@@ -359,8 +360,8 @@ export function TargetsPage({ people, onUpdateAccount, onAddSalesperson, canMana
 }
 export function StaffPage({ people = [], leads = [], calls = [], followups = [], openModal }) {
   const [search, setSearch] = useState(""),
-    [selectedRole, setSelectedRole] = useState(""),
-    [status, setStatus] = useState("");
+    [selectedRole, setSelectedRole] = useState([]),
+    [status, setStatus] = useState([]);
   const members = people.map((p) => ({ ...p, role: p.role || "Sales Executive" }));
   return (
     <section className="card">
@@ -371,13 +372,13 @@ export function StaffPage({ people = [], leads = [], calls = [], followups = [],
           placeholder="Search staff…"
         />
         <div className="filter-row">
-          <FilterDropdown
+          <MultiFilterDropdown
             label="Role"
             value={selectedRole}
             onChange={setSelectedRole}
             options={["Super Admin", "Data Analytics Manager", "Team Lead", "Sales Executive"]}
           />
-          <FilterDropdown
+          <MultiFilterDropdown
             label="Status"
             value={status}
             onChange={setStatus}
@@ -389,8 +390,8 @@ export function StaffPage({ people = [], leads = [], calls = [], followups = [],
         rows={members.filter(
           (p) =>
             p.name.toLowerCase().includes(search.toLowerCase()) &&
-            (!selectedRole || p.role === selectedRole) &&
-            (!status || p.status === status),
+            (!selectedRole.length || selectedRole.includes(p.role)) &&
+            (!status.length || status.includes(p.status)),
         )}
         onRow={(p) => openModal({ type: "employee", record: p })}
         columns={[
