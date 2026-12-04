@@ -5586,8 +5586,12 @@ textarea {
   .followup-mobile-filters {
     display: block;
     position: relative;
+    grid-column: 1 / -1;
+    min-width: 0;
   }
   .followup-mobile-filters > summary {
+    box-sizing: border-box;
+    width: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -5617,12 +5621,12 @@ textarea {
     font-size: 10px;
   }
   .followup-mobile-filter-panel {
-    position: absolute;
-    top: calc(100% + 7px);
-    right: 0;
-    width: min(310px, calc(100vw - 42px));
+    position: static;
+    margin-top: 8px;
+    width: 100%;
+    box-sizing: border-box;
     display: grid;
-    gap: 10px;
+    gap: 12px;
     padding: 14px;
     border: 1px solid #cbd8e4;
     border-radius: 9px;
@@ -5643,6 +5647,14 @@ textarea {
     min-width: 0;
     height: 36px;
     box-sizing: border-box;
+  }
+  .followup-mobile-date-fields label {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    color: #3c5268;
+    font-size: 11px;
+    font-weight: 600;
   }
   .followup-mobile-date-fields {
     display: grid;
@@ -5785,7 +5797,17 @@ textarea {
   margin-top: 4px;
   box-shadow: none;
 }
+.followup-mobile-filter-panel .multi-filter-options label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 500;
+}
 .followup-mobile-filter-panel .multi-filter-options input[type="checkbox"] {
+  flex: 0 0 15px;
   width: 15px;
   height: 15px;
+  min-width: 15px;
 }
