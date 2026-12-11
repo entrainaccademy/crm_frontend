@@ -1328,6 +1328,10 @@ td small {
   background: #eaf5ef;
   color: #4b9476;
 }
+.badge-sale {
+  background: #1a8f5e;
+  color: #ffffff;
+}
 .badge-lost,
 .badge-not-qualified,
 .badge-overdue,
@@ -3298,6 +3302,22 @@ td small {
   .main.table-page > .stats-grid.six > .stat-card {
     flex: 0 0 155px;
   }
+  /* Only Customer + Phone need to fit without scrolling; the rest open in the row's detail modal. */
+  .leads-table-card .table-scroll table th:nth-child(n + 3),
+  .leads-table-card .table-scroll table td:nth-child(n + 3) {
+    display: none;
+  }
+  .leads-table-card .table-scroll table th:nth-child(2),
+  .leads-table-card .table-scroll table td:nth-child(2) {
+    width: 100%;
+  }
+  .leads-table-card .lead-phone-cell {
+    white-space: normal;
+  }
+  .leads-table-card .lead-phone-call span {
+    white-space: normal;
+    word-break: break-word;
+  }
 }
 
 .stats-grid.calls-stats {
@@ -3925,6 +3945,10 @@ textarea {
 .badge-target-achieved {
   background: #eaf5ef;
   color: #3b8265;
+}
+.badge-sale {
+  background: #1a8f5e;
+  color: #ffffff;
 }
 .badge-lost,
 .badge-not-qualified,
