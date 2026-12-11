@@ -529,6 +529,18 @@ small {
 .header-actions button {
   height: 34px;
 }
+.header-action-portal {
+  display: contents;
+}
+.header-action-portal .export-menu {
+  order: -1;
+  height: 34px;
+}
+@media (max-width: 760px) {
+  .header-action-portal {
+    display: none;
+  }
+}
 .date-button {
   font-size: 10px;
   padding: 8px 11px;
@@ -2511,18 +2523,16 @@ dd {
   }
   .table-toolbar {
     padding: 14px;
-    flex-wrap: wrap;
   }
   .search-input {
     min-width: 0;
-    flex: 1 1 100%;
-    order: -1;
+    flex: 1;
   }
   .toolbar-right {
     margin-left: 0;
   }
   .table-toolbar > .toolbar-right {
-    margin: 0 auto;
+    margin-left: auto;
   }
   .filter-row {
     padding: 12px;
@@ -2851,6 +2861,13 @@ td small {
 .badge {
   padding: 5px 8px;
 }
+.pagination {
+  font-size: 9px;
+  padding: 11px 14px;
+}
+.pagination button {
+  padding: 3px;
+}
 .nav-dropdown,
 .dropdown-title,
 .notifications > button,
@@ -2997,6 +3014,9 @@ textarea,
 .date-button,
 .segments button {
   font-size: 14px;
+}
+.pagination {
+  font-size: 10px;
 }
 .nav-group-label,
 .workspace-switch small,

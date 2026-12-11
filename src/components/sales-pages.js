@@ -21,6 +21,7 @@ import {
   DataTable,
   SearchInput,
   ExportMenu,
+  HeaderActionPortal,
   MultiFilterDropdown,
   StatusBadge,
   UserAvatar,
@@ -121,9 +122,11 @@ export function LeadsPage({ leads, navigate, openModal, onDialLead, exportData, 
           <button onClick={() => setFilters(!filters)}>
             <SlidersHorizontal size={15} /> Filters
           </button>
-          <ExportMenu onExport={(format) => exportData(rows, leadTab === "culinary" ? "culinary-enquiries" : "leads", format)} />
         </div>
       </div>
+      <HeaderActionPortal>
+        <ExportMenu onExport={(format) => exportData(rows, leadTab === "culinary" ? "culinary-enquiries" : "leads", format)} />
+      </HeaderActionPortal>
       {filters && (
         <div className="filter-row">
           {[

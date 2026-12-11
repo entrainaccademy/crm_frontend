@@ -1,7 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import { X, Search, ArrowUpRight, Download, Calendar, ChevronDown } from "lucide-react";
+export function HeaderActionPortal({ children }) {
+  const [node, setNode] = useState(null);
+  useEffect(() => {
+    setNode(document.getElementById("page-header-actions"));
+  }, []);
+  if (!node) return null;
+  return createPortal(<span className="header-action-portal">{children}</span>, node);
+}
 export function ExportMenu({ onExport, label = "Export" }) {
   return (
     <label className="export-menu">
@@ -50,7 +59,7 @@ export function PageHeader({ title, children }) {
       <div>
         <h1>{title}</h1>
       </div>
-      <div className="header-actions">{children}</div>
+      <div className="header-actions" id="page-header-actions">{children}</div>
     </div>
   );
 }
