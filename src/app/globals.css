@@ -2518,7 +2518,7 @@ dd {
     margin-left: 0;
   }
   .table-toolbar > .toolbar-right {
-    margin-left: auto;
+    margin: 0 auto;
   }
   .filter-row {
     padding: 12px;
