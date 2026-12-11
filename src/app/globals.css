@@ -3335,16 +3335,11 @@ td small {
     min-width: 100%;
   }
   /* Keep the customer column in view as a left-fixed anchor while the rest scrolls underneath. */
-  .leads-table-card .table-scroll table th:first-child,
   .leads-table-card .table-scroll table td:first-child {
     position: sticky;
     left: 0;
     z-index: 1;
     background: #fff;
-  }
-  .leads-table-card .table-scroll table th:first-child {
-    z-index: 3;
-    background: #fafbfc;
   }
   .leads-table-card .table-scroll tbody tr.lead-status-row td:first-child {
     background: var(--lead-row-bg, #f8fafc);
@@ -4044,6 +4039,11 @@ textarea {
   --lead-row-bg: #fff7f7;
   --lead-row-hover: #fcecec;
   --lead-row-accent: #cf7777;
+}
+.lead-status-sale {
+  --lead-row-bg: #e6f7ee;
+  --lead-row-hover: #d3f0e0;
+  --lead-row-accent: #1a8f5e;
 }
 .leads-table-card .table-scroll thead th,
 .followups-table-card .table-scroll thead th {
