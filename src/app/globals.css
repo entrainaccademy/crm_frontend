@@ -3322,21 +3322,17 @@ td small {
   .main.table-page > .stats-grid.six > .stat-card {
     flex: 0 0 155px;
   }
-  /* Only Customer + Phone need to fit without scrolling; the rest open in the row's detail modal. */
-  .leads-table-card .table-scroll table th:nth-child(n + 3),
-  .leads-table-card .table-scroll table td:nth-child(n + 3) {
-    display: none;
+  /* Force the table past the viewport width so it's clearly swipeable, and make the
+     swipe gesture reliable on touch (instead of being captured by page scroll). */
+  .leads-table-card .table-scroll,
+  .main.table-page > .card > .table-scroll {
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+    overscroll-behavior-inline: contain;
   }
-  .leads-table-card .table-scroll table th:nth-child(2),
-  .leads-table-card .table-scroll table td:nth-child(2) {
-    width: 100%;
-  }
-  .leads-table-card .lead-phone-cell {
-    white-space: normal;
-  }
-  .leads-table-card .lead-phone-call span {
-    white-space: normal;
-    word-break: break-word;
+  .leads-table-card .table-scroll table {
+    width: max-content;
+    min-width: 100%;
   }
 }
 
