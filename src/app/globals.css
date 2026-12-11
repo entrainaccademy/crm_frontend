@@ -3334,6 +3334,24 @@ td small {
     width: max-content;
     min-width: 100%;
   }
+  /* Keep the customer column in view as a left-fixed anchor while the rest scrolls underneath. */
+  .leads-table-card .table-scroll table th:first-child,
+  .leads-table-card .table-scroll table td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: #fff;
+  }
+  .leads-table-card .table-scroll table th:first-child {
+    z-index: 3;
+    background: #fafbfc;
+  }
+  .leads-table-card .table-scroll tbody tr.lead-status-row td:first-child {
+    background: var(--lead-row-bg, #f8fafc);
+  }
+  .leads-table-card .table-scroll tbody tr.lead-status-row:hover td:first-child {
+    background: var(--lead-row-hover, #eef2f6);
+  }
 }
 
 .stats-grid.calls-stats {
