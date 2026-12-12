@@ -5,7 +5,7 @@ const preferredFields = {
   "call-reports": ["name", "phone", "assigned", "date", "time", "callStatus", "duration", "notes"],
   "follow-up-reports": ["name", "phone", "assigned", "date", "time", "status", "completed", "purpose"],
   followups: ["name", "phone", "service", "assigned", "type", "date", "time", "status", "purpose", "notes"],
-  performance: ["name", "role", "target", "sales", "conversions"],
+  performance: ["name", "role", "target", "sales", "convertedAmount", "conversions"],
 };
 
 function tableData(rows, name) {

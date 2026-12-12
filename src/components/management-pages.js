@@ -490,6 +490,7 @@ export function AnalyticsPage({
   const periodLeads = validRange ? leads.filter((lead) => reportInRange(lead.createdAt || lead.created, range)) : [];
   const periodConversions = validRange ? leads.filter((lead) => convertedStatuses.includes(lead.status) && reportInRange(lead.convertedAt || lead.updatedAt, range)) : [];
   const periodSales = validRange ? leads.filter((lead) => lead.status === "Sale" && reportInRange(saleDate(lead), range)) : [];
+  const periodConvertedAmount = validRange ? leads.filter((lead) => lead.status === "Converted" && reportInRange(lead.convertedAt || lead.updatedAt, range)) : [];
   const periodCalls = validRange ? calls.filter((call) => reportInRange(call.callDate === "Today" ? new Date() : call.callDate || call.startedAt || call.createdAt, range)) : [];
   const periodFollowups = validRange ? followups.filter((followup) => reportInRange(followup.date, range)) : [];
   const targetForPerson = (person) => Number(person?.target) || 0;
@@ -505,10 +506,12 @@ export function AnalyticsPage({
   const exportPeople = visiblePeople.map((person) => {
     const converted = periodConversions.filter((lead) => lead.assigned === person.name);
     const sales = periodSales.filter((lead) => lead.assigned === person.name);
+    const convertedAmountLeads = periodConvertedAmount.filter((lead) => lead.assigned === person.name);
     return {
       ...person,
       sales: sales.reduce((total, lead) => total + (Number(lead.saleAmount) || 0), 0),
       conversions: converted.length,
+      convertedAmount: convertedAmountLeads.reduce((total, lead) => total + (Number(lead.saleAmount) || 0), 0),
       monthlyTarget: targetForPerson(person),
     };
   });
@@ -687,6 +690,7 @@ export function AnalyticsPage({
                 return ((won / Math.max(1, r.monthlyTarget)) * 100).toFixed(1) + "%";
               },
             },
+            { key: "convertedAmount", label: "Converted amount", render: (r) => money(r.convertedAmount) },
             {
               key: "leads",
               label: "Leads assigned",
