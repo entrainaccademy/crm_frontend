@@ -49,6 +49,17 @@ const followupAssigneeColor = (index) => {
 };
 const PAGE_SIZE = 10;
 
+function formatLeadCreated(lead) {
+  const dateStr = String(lead.created || "").trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr);
+  const dateLabel = match ? `${match[3]}-${match[2]}-${match[1]}` : dateStr || "—";
+  const createdAt = lead.createdAt ? new Date(lead.createdAt) : null;
+  const timeLabel = createdAt && !Number.isNaN(createdAt.getTime())
+    ? createdAt.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true })
+    : "";
+  return { dateLabel, timeLabel };
+}
+
 function callDateKey(call) {
   const label = String(call.callDate || "").trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(label)) return label;
@@ -266,7 +277,19 @@ export function LeadsPage({ leads, navigate, openModal, onDialLead, exportData, 
             label: "Lead status",
             render: (r) => <StatusBadge status={r.status} />,
           },
-          { key: "created", label: "Date" },
+          {
+            key: "created",
+            label: "Date",
+            render: (r) => {
+              const { dateLabel, timeLabel } = formatLeadCreated(r);
+              return (
+                <div>
+                  <strong>{dateLabel}</strong>
+                  {timeLabel && <small>{timeLabel}</small>}
+                </div>
+              );
+            },
+          },
           { key: "date", label: "Follow-up date", render: (r) => r.date || "Not scheduled" },
           { key: "notes", label: "Notes", render: (r) => <TableNotes notes={r.notes} /> },
           !readOnly && {
@@ -351,7 +374,7 @@ export function LeadDetails({ lead, openModal, onDialLead, notify, updateLead, n
     ["Location", lead.location],
     ["Priority", lead.priority],
     ["WhatsApp", whatsapp && whatsapp !== phone ? lead.whatsapp : ""],
-    ["Created", lead.created],
+    ["Created", [formatLeadCreated(lead).dateLabel, formatLeadCreated(lead).timeLabel].filter(Boolean).join(" · ")],
     ["Sale amount", saleAmount > 0 ? money(saleAmount) : ""],
     ["Advance paid", advanceAmount > 0 ? money(advanceAmount) : ""],
     ["Balance due", saleAmount > advanceAmount ? money(saleAmount - advanceAmount) : ""],
