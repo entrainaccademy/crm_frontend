@@ -41,7 +41,6 @@ export const sources = [
   "Facebook",
   "WhatsApp",
   "Instagram",
-  "Website",
   "Direct",
   "Other",
   "Referral",
