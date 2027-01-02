@@ -1248,7 +1248,7 @@ export default function CRMApp() {
     notify(saved.completed ? "Follow-up completed" : "Follow-up reopened");
   };
   const setFollowupOutcome = async (followup, outcome) => {
-    if (readOnly || !canWorkRecord(followup) || !["Lost", "Converted"].includes(outcome)) return;
+    if (readOnly || !canWorkRecord(followup) || !["Lost", "Converted", "Sale"].includes(outcome)) return;
     const lead = scopedLeads.find((item) => String(item.customId ?? item.id) === String(followup.leadId));
     if (!lead || !canEditLead(lead)) { notify("Linked lead is unavailable for this follow-up.", "error"); return; }
     const savedFollowup = await api.updateFollowup(followup._id || followup.id, {

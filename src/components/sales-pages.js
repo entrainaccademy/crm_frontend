@@ -493,7 +493,7 @@ export function FollowupsPage({
   const today = new Date();
   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   const followupStatus = (followup) =>
-    ["Lost", "Converted"].includes(followup.status) ? followup.status :
+    ["Lost", "Converted", "Sale"].includes(followup.status) ? followup.status :
     followup.completed ? "Completed" : followup.date && followup.date < todayStr ? "Overdue" : "Scheduled";
   const leadNotes = new Map(leads.map((lead) => [
     String(lead.customId ?? lead.id),
@@ -501,7 +501,7 @@ export function FollowupsPage({
   ]));
   const leadNoteFor = (followup) => leadNotes.get(String(followup.leadId)) || "";
   const query = search.trim().toLowerCase();
-  const counts = Object.fromEntries(["All", "Today", "Upcoming", "Overdue", "Completed", "Lost", "Converted"].map((name) =>
+  const counts = Object.fromEntries(["All", "Today", "Upcoming", "Overdue", "Completed", "Lost", "Converted", "Sale"].map((name) =>
     [name, followups.filter((f) => name === "All" || followupStatus(f) === name ||
       (name === "Today" && followupStatus(f) === "Scheduled" && (!f.date || f.date === todayStr)) ||
       (name === "Upcoming" && followupStatus(f) === "Scheduled" && f.date > todayStr)).length]));
@@ -538,7 +538,7 @@ export function FollowupsPage({
   return (
     <section className="card followups-table-card">
       <div className="tabs">
-        {["All", "Today", "Upcoming", "Overdue", "Completed", "Lost", "Converted"].map((t) => (
+        {["All", "Today", "Upcoming", "Overdue", "Completed", "Lost", "Converted", "Sale"].map((t) => (
           <button
             key={t}
             className={tab === t ? "active" : ""}
@@ -700,7 +700,7 @@ export function FollowupsPage({
                 </button>}
                 {!readOnly && canWorkRecord(r) && (
                   <>
-                    {!["Lost", "Converted"].includes(followupStatus(r)) && <button
+                    {!["Lost", "Converted", "Sale"].includes(followupStatus(r)) && <button
                       disabled={pendingId === r.id}
                       onClick={async (event) => {
                         event.stopPropagation();
@@ -711,13 +711,13 @@ export function FollowupsPage({
                     >
                       {r.completed ? "Reopen" : "Complete"}
                     </button>}
-                    {!["Lost", "Converted"].includes(followupStatus(r)) && ["Lost", "Converted"].map((outcome) => (
+                    {!["Lost", "Converted", "Sale"].includes(followupStatus(r)) && ["Lost", "Converted", "Sale"].map((outcome) => (
                       <button key={outcome} type="button" disabled={pendingId === r.id} onClick={async (event) => {
                         event.stopPropagation(); setPendingId(r.id);
                         try { await onOutcome(r, outcome); } finally { setPendingId(null); }
                       }}>{outcome}</button>
                     ))}
-                    {!r.completed && !["Lost", "Converted"].includes(followupStatus(r)) && (
+                    {!r.completed && !["Lost", "Converted", "Sale"].includes(followupStatus(r)) && (
                       <button onClick={(event) => {
                         event.stopPropagation();
                         openModal({ type: "followup", record: r });
@@ -778,12 +778,12 @@ export function FollowupsPage({
                   <button type="button" onClick={() => canWork
                     ? openModal({ type: "followup", record: followup })
                     : navigate("leads/" + followup.leadId)}>{canWork ? "Edit" : "View lead"}</button>
-                  {canWork && !["Lost", "Converted"].includes(followupStatus(followup)) && <button type="button" disabled={pendingId === followup.id} onClick={async () => {
+                  {canWork && !["Lost", "Converted", "Sale"].includes(followupStatus(followup)) && <button type="button" disabled={pendingId === followup.id} onClick={async () => {
                     setPendingId(followup.id);
                     try { await onComplete(followup); }
                     finally { setPendingId(null); }
                   }}>{followup.completed ? "Reopen" : "Complete"}</button>}
-                  {canWork && !["Lost", "Converted"].includes(followupStatus(followup)) && ["Lost", "Converted"].map((outcome) => (
+                  {canWork && !["Lost", "Converted", "Sale"].includes(followupStatus(followup)) && ["Lost", "Converted", "Sale"].map((outcome) => (
                     <button key={outcome} type="button" disabled={pendingId === followup.id} onClick={async () => {
                       setPendingId(followup.id);
                       try { await onOutcome(followup, outcome); } finally { setPendingId(null); }
